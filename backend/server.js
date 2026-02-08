@@ -1,33 +1,59 @@
-import express  from "express"
-import cors from 'cors'
-import { connectDB } from "./config/db.js"
-import userRouter from "./routes/userRoute.js"
-import foodRouter from "./routes/foodRoute.js"
-import 'dotenv/config'
-import cartRouter from "./routes/cartRoute.js"
-import orderRouter from "./routes/orderRoute.js"
+// backend/server.js
+import express from "express";
+import cors from "cors";
+import 'dotenv/config';
+import { connectDB } from "./config/db.js";
+import userRouter from "./routes/userRoute.js";
+import foodRouter from "./routes/foodRoute.js";
+import cartRouter from "./routes/cartRoute.js";
+import orderRouter from "./routes/orderRoute.js";
+import OpenAI from "openai"; // ✅ Latest SDK
 
-// app config
-const app = express()
+const app = express();
 const port = process.env.PORT || 4000;
 
+// Middlewares
+app.use(cors());
+app.use(express.json());
 
-// middlewares
-app.use(express.json())
-app.use(cors())
+// DB connection
+connectDB();
 
-// db connection
-connectDB()
+// Static folder for images
+app.use("/images", express.static("uploads"));
 
-// api endpoints
-app.use("/api/user", userRouter)
-app.use("/api/food", foodRouter)
-app.use("/images",express.static('uploads'))
-app.use("/api/cart", cartRouter)
-app.use("/api/order",orderRouter)
+// API routes
+app.use("/api/user", userRouter);
+app.use("/api/food", foodRouter);
+app.use("/api/cart", cartRouter);
+app.use("/api/order", orderRouter);
 
-app.get("/", (req, res) => {
-    res.send("API Working")
-  });
+// Root route
+app.get("/", (req, res) => res.send("API Working"));
 
-app.listen(port, () => console.log(`Server started on http://localhost:${port}`))
+// --------------------
+// AI Chatbot Route
+// --------------------
+const openai = new OpenAI({
+  apiKey: process.env.OPENAI_API_KEY,
+});
+
+app.post("/api/chat", async (req, res) => {
+  try {
+    const { message } = req.body;
+    if (!message) return res.status(400).json({ error: "Message is required" });
+
+    const response = await openai.chat.completions.create({
+      model: "gpt-3.5-turbo",
+      messages: [{ role: "user", content: message }],
+    });
+
+    res.json({ reply: response.choices[0].message.content });
+  } catch (error) {
+    console.error("Chatbot error:", error.response?.data || error.message);
+    res.status(500).json({ error: "Something went wrong" });
+  }
+});
+
+// Start server
+app.listen(port, () => console.log(`Server started on http://localhost:${port}`));
